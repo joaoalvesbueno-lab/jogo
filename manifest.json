@@ -1,16 +1,16 @@
 {
-  "slug": "meu-jogo",
-  "title": "Nome do meu jogo",
-  "author": "Seu nome",
-  "authorClass": "Sua turma",
-  "discipline": "Matemática",
-  "grades": ["6º", "7º"],
-  "tags": ["palavra-chave", "outra-palavra"],
-  "description": "Uma frase curta que explica o que o jogo ensina.",
-  "instructions": "Como jogar, em uma ou duas frases.",
-  "duration": 5,
+  "slug": "astro-dash-orbita-lunar",
+  "title": "Astro Dash: Órbita Lunar",
+  "author": "João Alves",
+  "authorClass": "Robótica - nº 18",
+  "discipline": "Ciências",
+  "grades": ["6º", "7º", "8º", "9º"],
+  "tags": ["astronomia", "lua", "terra", "rotacao", "translacao", "dash"],
+  "description": "Pule os blocos com as respostas erradas e atravesse o portal certo sobre as fases da Lua e os movimentos da Terra.",
+  "instructions": "Toque na tela, clique no botão PULAR ou aperte Espaço para saltar sobre os obstáculos errados e entrar no portal com a resposta certa.",
+  "duration": 3,
   "version": "1.0.0",
   "entry": "index.html",
   "cover": "cover.svg",
-  "createdAt": "2026-11-02"
+  "createdAt": "2026-11-27"
 }

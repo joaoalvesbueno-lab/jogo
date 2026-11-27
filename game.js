@@ -1,217 +1,112 @@
 /*
- * MODELO DE JOGO — Jogos VR
- * -------------------------
- * Este arquivo é seu. Troque a lógica, o placar e as regras.
- * O que NÃO deve mudar é o contrato com o portal, explicado abaixo.
+ * Astro Dash: Órbita Lunar
+ * Autor: João Alves — Turma: Robótica (nº 18)
+ * Disciplina: Ciências
  */
 (function () {
   "use strict";
 
-  // 1. Configuração: mude à vontade.
-  var CONFIG = {
-    rounds: 10,
-    title: "Clique no Alvo",
-  };
+  // 1. As 8 fases do jogo (dificuldade aumenta aos poucos)
+  var FASES = [
+    {
+      pergunta: "1/8 — Qual movimento da Terra cria o dia e a noite?",
+      errada: "Translação",
+      certa: "Rotação",
+      explicacao: "A Rotação é o giro da Terra em torno de si mesma (leva 24 horas) e cria o dia e a noite.",
+      velocidade: 240
+    },
+    {
+      pergunta: "2/8 — Quanto tempo dura uma volta completa da Terra ao redor do Sol?",
+      errada: "24 horas",
+      certa: "365 dias",
+      explicacao: "A Translação ao redor do Sol dura cerca de 365 dias e 6 horas (1 ano).",
+      velocidade: 260
+    },
+    {
+      pergunta: "3/8 — Em qual fase a Lua fica totalmente iluminada vista da Terra?",
+      errada: "Lua Nova",
+      certa: "Lua Cheia",
+      explicacao: "Na Lua Cheia, a face voltada para a Terra recebe luz total do Sol.",
+      velocidade: 280
+    },
+    {
+      pergunta: "4/8 — O que causa as quatro estações do ano?",
+      errada: "Fases da Lua",
+      certa: "Translação + Inclinação",
+      explicacao: "A Translação somada à inclinação do eixo da Terra faz cada hemisfério receber luz diferente.",
+      velocidade: 300
+    },
+    {
+      pergunta: "5/8 — Em qual fase a face da Lua voltada para nós fica escura?",
+      errada: "Quarto Crescente",
+      certa: "Lua Nova",
+      explicacao: "Na Lua Nova, a Lua está entre a Terra e o Sol, e sua face iluminada fica virada para o Sol.",
+      velocidade: 320
+    },
+    {
+      pergunta: "6/8 — A Lua tem luz própria como o Sol?",
+      errada: "Sim, é uma estrela",
+      certa: "Não, reflete o Sol",
+      explicacao: "A Lua é um satélite natural iluminado: ela apenas reflete a luz do Sol.",
+      velocidade: 340
+    },
+    {
+      pergunta: "7/8 — Qual fase aparece logo depois da Lua Cheia, diminuindo de brilho?",
+      errada: "Quarto Crescente",
+      certa: "Quarto Minguante",
+      explicacao: "Depois da Lua Cheia, a parte iluminada vai diminuindo na fase Quarto Minguante.",
+      velocidade: 360
+    },
+    {
+      pergunta: "8/8 — Quanto tempo dura o ciclo completo das 4 fases da Lua?",
+      errada: "7 dias",
+      certa: "Cerca de 29,5 dias",
+      explicacao: "Cada fase dura cerca de 7 dias, somando aproximadamente 29,5 dias no ciclo completo.",
+      velocidade: 385
+    }
+  ];
 
-  var state = {
-    score: 0,
-    round: 0,
-    startedAt: null,
-    finished: false,
+  // 2. Estado atual da partida
+  var estado = {
+    faseAtual: 0,
+    pontos: 0,
+    jogando: false,
+    pausado: false,
+    terminado: false,
+    inicioTempo: null,
     timerId: null,
+    ultimoFrame: 0,
+    estrelas: [],
+    particulas: [],
+    // Posição e física do jogador (cubo espacial)
+    jogador: {
+      x: 70,
+      y: 0,
+      tamanho: 36,
+      velY: 0,
+      noChao: true,
+      angulo: 0
+    },
+    // Obstáculos da fase atual: primeiro o bloco errado (para pular), depois o portal certo
+    blocoErrado: null,
+    portalCerto: null
   };
 
+  // 3. Elementos da tela
   var els = {
+    canvas: document.getElementById("game-canvas"),
     board: document.getElementById("board"),
-    score: document.getElementById("score"),
+    round: document.getElementById("round"),
     total: document.getElementById("total"),
+    score: document.getElementById("score"),
     timer: document.getElementById("timer"),
-    hint: document.getElementById("start-hint"),
+    questionText: document.getElementById("question-text"),
+    startOverlay: document.getElementById("start-overlay"),
+    startBtn: document.getElementById("start-btn"),
+    jumpBtn: document.getElementById("jump-btn"),
     restart: document.getElementById("restart"),
-    result: document.getElementById("result"),
-    resultText: document.getElementById("result-text"),
-    playAgain: document.getElementById("play-again"),
-  };
-
-  // 2. Avisa o portal que o jogo carregou.
-  window.parent.postMessage({ type: "vrgame:ready" }, "*");
-
-  function formatTime(ms) {
-    return (ms / 1000).toFixed(1).replace(".", ",") + "s";
-  }
-
-  function startTimer() {
-    if (state.startedAt) return;
-    state.startedAt = Date.now();
-    state.timerId = window.setInterval(function () {
-      els.timer.textContent = formatTime(Date.now() - state.startedAt);
-    }, 100);
-  }
-
-  function stopTimer() {
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
-    }
-  }
-
-  function spawnTarget() {
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-
-    var size = 64;
-    var maxX = Math.max(0, els.board.clientWidth - size - 8);
-    var maxY = Math.max(0, els.board.clientHeight - size - 8);
-
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "target";
-    button.setAttribute("aria-label", "Alvo " + (state.round + 1));
-    button.style.left = 4 + Math.random() * maxX + "px";
-    button.style.top = 4 + Math.random() * maxY + "px";
-    button.addEventListener("click", hitTarget);
-    els.board.appendChild(button);
-    button.focus();
-  }
-
-  function hitTarget() {
-    if (state.finished) return;
-    startTimer();
-
-    state.score += 1;
-    state.round += 1;
-    els.score.textContent = String(state.score);
-
-    if (state.round >= CONFIG.rounds) {
-      finish();
-      return;
-    }
-
-    spawnTarget();
-  }
-
-  function finish() {
-    state.finished = true;
-    stopTimer();
-    var timeMs = state.startedAt ? Date.now() - state.startedAt : 0;
-
-    els.result.hidden = false;
-    els.resultText.textContent =
-      "Você acertou " +
-      state.score +
-      " de " +
-      CONFIG.rounds +
-      " alvos em " +
-      formatTime(timeMs) +
-      ".";
-
-    // 3. Avisa o portal que a partida terminou e envia o resultado.
-    window.parent.postMessage(
-      {
-        type: "vrgame:finish",
-        score: state.score,
-        maxScore: CONFIG.rounds,
-        timeMs: timeMs,
-        detail: { mode: "template" },
-      },
-      "*"
-    );
-  }
-
-  function reset() {
-    stopTimer();
-    state.score = 0;
-    state.round = 0;
-    state.startedAt = null;
-    state.finished = false;
-    els.score.textContent = "0";
-    els.timer.textContent = "0,0s";
-    els.result.hidden = true;
-    els.hint.hidden = false;
-    els.total.textContent = String(CONFIG.rounds);
-
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-  }
-
-  // 4. O portal avisa se o tema é claro ou escuro.
-  function applyTheme(theme) {
-    if (theme === "dark" || theme === "light") {
-      document.documentElement.dataset.theme = theme;
-    }
-  }
-
-  // Na nova aba não existe portal: ?theme= > localStorage > preferência do sistema.
-  function preferredTheme() {
-    try {
-      var fromQuery = new URLSearchParams(window.location.search).get("theme");
-      if (fromQuery === "dark" || fromQuery === "light") return fromQuery;
-    } catch (error) {
-      // URLSearchParams indisponível: segue para a próxima opção
-    }
-
-    try {
-      var saved = window.localStorage.getItem("theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch (error) {
-      // armazenamento bloqueado: usa a preferência do sistema
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  var lastHeight = 0;
-
-  function reportHeight() {
-    var height = Math.ceil(document.body.getBoundingClientRect().height);
-    if (Math.abs(height - lastHeight) < 4) return;
-    lastHeight = height;
-    window.parent.postMessage({ type: "vrgame:resize", height: height }, "*");
-  }
-
-  window.addEventListener("message", function (event) {
-    if (!event.data) return;
-
-    if (event.data.type === "vrgame:theme") {
-      applyTheme(event.data.theme);
-    }
-
-    if (event.data.type === "vrgame:fullscreen") {
-      document.documentElement.classList.toggle(
-        "is-fullscreen",
-        Boolean(event.data.fullscreen)
-      );
-    }
-  });
-
-  els.board.addEventListener("pointerdown", function () {
-    if (state.round === 0 && !state.finished) {
-      els.hint.hidden = true;
-      spawnTarget();
-    }
-  });
-
-  els.restart.addEventListener("click", reset);
-  els.playAgain.addEventListener("click", reset);
-
-  applyTheme(preferredTheme());
-
-  if (window.self === window.top) {
-    document.documentElement.classList.add("is-standalone");
-  }
-
-  window.addEventListener("storage", function (event) {
-    if (event.key === "theme") applyTheme(event.newValue);
-  });
-
-  window.addEventListener("resize", reportHeight);
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(reportHeight).observe(document.body);
-  }
-  window.requestAnimationFrame(reportHeight);
-
-  els.total.textContent = String(CONFIG.rounds);
-  document.getElementById("title").textContent = CONFIG.title;
-})();
+    themeToggle: document.getElementById("theme-toggle"),
+    feedbackBanner: document.getElementById("feedback-banner"),
+    feedbackTitle: document.getElementById("feedback-title"),
+    feedbackDesc: document.getElementById("feedback-desc"),
+    result: document.getElementBy
